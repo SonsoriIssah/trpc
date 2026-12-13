@@ -37,4 +37,5 @@ jobs:
 
       - name: Cache stats
         if: ${{ always() && steps.cache.outputs.connected == 'true' }}
-        run: curl -sS --max-time 15 -H "Authorization: Bearer ${TURBO_TOKEN}" "${TURBO_API}/api/stats" || true
+        run: |
+          curl -sS --max-time 15 -H "Authorization: Bearer ${TURBO_TOKEN}" "${TURBO_API}/api/stats" || true
