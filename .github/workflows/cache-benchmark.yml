@@ -1,6 +1,7 @@
 # Benchmark for monorepo-cache (https://github.com/SonsoriIssah/monorepo-cache).
 # Same setup and build command as tRPC's own CI (.github/workflows/main.yml).
 # Run with remote-cache=false for the baseline, then remote-cache=true.
+# tasks=full also runs the type-checks and lint from tRPC's CI.
 
 name: cache-benchmark
 
@@ -11,10 +12,16 @@ on:
         description: Use the monorepo-cache server
         type: boolean
         default: true
+      tasks:
+        description: "build: the build only; full: also type-check and lint"
+        type: choice
+        options: [build, full]
+        default: build
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write # GitHub OIDC login to the cache: no stored secrets
@@ -33,7 +40,17 @@ jobs:
           nx: 'false'
 
       - name: Build
+        if: ${{ inputs.tasks == 'build' }}
         run: pnpm build
+
+      # tRPC's build, typecheck and typecheck-www jobs, all through Turborepo so the cache
+      # covers them (upstream type-checks packages with `pnpm run --parallel`, uncached).
+      - name: Build, typecheck and lint
+        if: ${{ inputs.tasks == 'full' }}
+        run: |
+          pnpm build
+          pnpm turbo run typecheck lint --filter='./packages/*'
+          pnpm typecheck-www
 
       - name: Cache stats
         if: ${{ always() && steps.cache.outputs.connected == 'true' }}
