@@ -1,0 +1,40 @@
+# Benchmark for monorepo-cache (https://github.com/SonsoriIssah/monorepo-cache).
+# Same setup and build command as tRPC's own CI (.github/workflows/main.yml).
+# Run with remote-cache=false for the baseline, then remote-cache=true.
+
+name: cache-benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      remote-cache:
+        description: Use the monorepo-cache server
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC login to the cache: no stored secrets
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/setup
+
+      - name: Connect to monorepo-cache
+        id: cache
+        if: ${{ inputs.remote-cache }}
+        uses: SonsoriIssah/monorepo-cache/action@main
+        with:
+          server-url: ${{ vars.MONOREPO_CACHE_URL }}
+          audience: monorepo-cache
+          nx: 'false'
+
+      - name: Build
+        run: pnpm build
+
+      - name: Cache stats
+        if: ${{ always() && steps.cache.outputs.connected == 'true' }}
+        run: curl -sS --max-time 15 -H "Authorization: Bearer ${TURBO_TOKEN}" "${TURBO_API}/api/stats" || true
